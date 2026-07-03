@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRONEX CRM - Pipeline de Ventas</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --rojo: #e2231a;
+            --prospeccion: #8b5cf6;
+            --contacto: #3b82f6;
+            --propuesta: #f59e0b;
+            --negociacion: #ec4899;
+            --cierre: #16a34a;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+            color: #1a202c;
+        }
+        header {
+            background: white;
+            padding: 14px 28px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            position: sticky; top: 0; z-index: 100;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 16px;
+        }
+        .logo-wrap { display: flex; align-items: center; gap: 12px; }
+        .logo-svg { width: 48px; height: 48px; }
+        .logo { font-size: 28px; font-weight: 800; color: var(--rojo); letter-spacing: 1px; line-height: 1; }
+        .logo-sub { font-size: 11px; color: #718096; margin-top: 2px; }
+
+        .nav { display: flex; gap: 8px; }
+        .nav button {
+            border: none; background: #edf0f3; color: #4a5568;
+            padding: 10px 22px; border-radius: 8px; font-size: 14px;
+            font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .nav button.active { background: var(--rojo); color: white; }
+        .nav button:hover:not(.active) { background: #dde1e6; }
+
+        .stats-top { display: flex; gap: 12px; align-items: center; }
+        .mes-filter { display: flex; flex-direction: column; gap: 3px; }
+        .mes-filter label { font-size: 10px; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+        .mes-filter select {
+            padding: 8px 12px; border: 2px solid var(--rojo); border-radius: 8px;
+            font-size: 13px; font-weight: 600; color: #2d3748; cursor: pointer;
+            background: white; min-width: 160px;
+        }
+        .mes-filter select:focus { outline: none; }
+        .stat-box {
+            background: white; border: 1px solid #e2e8f0;
+            padding: 8px 18px; border-radius: 10px; text-align: center; min-width: 110px;
+        }
+        .stat-number { font-size: 20px; font-weight: 800; display: block; color: var(--rojo); }
+        .stat-label { font-size: 10px; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* ===== KANBAN ===== */
+        .board-wrap { padding: 20px; overflow-x: auto; }
+        .board { display: flex; gap: 16px; min-height: calc(100vh - 160px); align-items: flex-start; }
+        .stage {
+            flex: 0 0 300px; width: 300px; background: #e9ecef;
+            border-radius: 12px; display: flex; flex-direction: column;
+            max-height: calc(100vh - 160px); border-top: 5px solid var(--stage-color);
+        }
+        .stage-header { padding: 14px 16px; }
+        .stage-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .stage-title { font-size: 14px; font-weight: 700; color: var(--stage-color); text-transform: uppercase; letter-spacing: 0.4px; }
+        .stage-count { background: var(--stage-color); color: white; padding: 2px 11px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+        .stage-value { font-size: 12px; font-weight: 600; color: #4a5568; }
+        .leads { flex: 1; overflow-y: auto; padding: 4px 10px 10px; }
+
+        .lead-card {
+            background: white; border-radius: 8px; padding: 12px;
+            margin-bottom: 9px; cursor: pointer; transition: all 0.2s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 3px solid var(--stage-color);
+        }
+        .lead-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.15); }
+        .lead-company { font-weight: 700; font-size: 13px; margin-bottom: 6px; line-height: 1.3; }
+        .lead-row { font-size: 12px; color: #4a5568; margin-bottom: 3px; display: flex; gap: 5px; align-items: center; }
+        .lead-value { font-weight: 700; color: var(--cierre); font-size: 13px; margin-top: 7px; padding-top: 7px; border-top: 1px solid #edf2f7; }
+        .lead-badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+        .badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; background: #edf2f7; color: #4a5568; }
+        .badge.date { background: #e6f0ff; color: #2563eb; }
+        .badge.comment { background: #fef3c7; color: #b45309; }
+        .badge.kw { background: #fef9c3; color: #a16207; font-weight: 700; }
+        .badge.file { background: #e0e7ff; color: #4338ca; }
+
+        .card-select {
+            width: 100%; margin-top: 9px; padding: 6px 8px; font-size: 11px;
+            border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc;
+            color: #4a5568; cursor: pointer; font-weight: 600;
+        }
+
+        /* ===== MODAL ===== */
+        .modal-bg {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            z-index: 1000; justify-content: center; align-items: flex-start; padding: 40px 20px; overflow-y: auto;
+        }
+        .modal-bg.open { display: flex; }
+        .modal {
+            background: white; border-radius: 14px; width: 100%; max-width: 620px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden;
+        }
+        .modal-head { padding: 20px 24px; border-bottom: 1px solid #edf2f7; display: flex; justify-content: space-between; align-items: flex-start; }
+        .modal-title { font-size: 19px; font-weight: 800; }
+        .modal-close { background: none; border: none; font-size: 26px; cursor: pointer; color: #a0aec0; line-height: 1; }
+        .modal-body { padding: 20px 24px; }
+        .modal-section { margin-bottom: 22px; }
+        .modal-section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: #a0aec0; margin-bottom: 10px; }
+
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .info-item { font-size: 13px; }
+        .info-item.full { grid-column: 1 / -1; }
+        .info-item label { display: block; font-size: 11px; color: #a0aec0; margin-bottom: 4px; }
+        .info-input {
+            width: 100%; padding: 8px 10px; border: 1px solid #e2e8f0;
+            border-radius: 7px; font-size: 13px; font-family: inherit; color: #2d3748;
+        }
+        .info-input:focus { outline: none; border-color: var(--rojo); }
+
+        /* Timeline de fechas */
+        .timeline { display: flex; flex-direction: column; gap: 8px; }
+        .tl-row { display: flex; align-items: center; gap: 10px; }
+        .tl-label { font-size: 12px; color: #4a5568; width: 130px; }
+        .tl-input { flex: 1; padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; }
+
+        /* Comentarios */
+        .comments-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; max-height: 200px; overflow-y: auto; }
+        .comment {
+            background: #f8fafc; border-radius: 8px; padding: 10px 12px; border-left: 3px solid var(--propuesta);
+        }
+        .comment-meta { font-size: 11px; color: #a0aec0; margin-bottom: 4px; }
+        .comment-text { font-size: 13px; color: #2d3748; }
+        .comment-empty { font-size: 13px; color: #a0aec0; font-style: italic; }
+        .comment-form { display: flex; gap: 8px; }
+        .comment-form textarea {
+            flex: 1; padding: 9px; border: 1px solid #e2e8f0; border-radius: 8px;
+            font-size: 13px; resize: vertical; min-height: 42px; font-family: inherit;
+        }
+        .btn {
+            background: var(--rojo); color: white; border: none; padding: 9px 18px;
+            border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn-sec { background: #edf0f3; color: #4a5568; }
+        .btn-new { background: var(--cierre); font-size: 14px; padding: 10px 20px; white-space: nowrap; }
+        .btn-import { background: var(--contacto); font-size: 14px; padding: 10px 20px; white-space: nowrap; }
+        .user-box { display: flex; align-items: center; gap: 8px; padding-left: 8px; border-left: 1px solid #e2e8f0; }
+        #user-name { font-size: 13px; color: #4a5568; font-weight: 600; white-space: nowrap; }
+        .btn-logout {
+            background: #edf0f3; color: #4a5568; border: none; padding: 8px 14px;
+            border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .btn-logout:hover { background: #fee2e2; color: #dc2626; }
+
+        /* Zona de carga de archivos */
+        .dropzone {
+            border: 2px dashed #cbd5e0; border-radius: 10px; padding: 30px 20px;
+            text-align: center; color: #718096; cursor: pointer; transition: all 0.2s;
+        }
+        .dropzone:hover { border-color: var(--rojo); background: #fef5f5; }
+        .dropzone input { display: none; }
+        .file-chip {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+            padding: 10px 12px; margin-bottom: 8px; font-size: 13px;
+        }
+        .file-chip a { color: var(--contacto); text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .file-chip a:hover { text-decoration: underline; }
+        .file-del { background: none; border: none; color: #e53e3e; cursor: pointer; font-size: 18px; }
+        .import-result { margin-top: 14px; padding: 12px; border-radius: 8px; font-size: 13px; }
+        .import-result.ok { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+        .import-result.err { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+        .radio-row { display: flex; gap: 16px; margin: 14px 0; }
+        .radio-row label { font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+        /* Formulario nuevo negocio */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .form-grid .full { grid-column: 1 / -1; }
+        .field label { display: block; font-size: 12px; color: #4a5568; font-weight: 600; margin-bottom: 4px; }
+        .field input, .field select {
+            width: 100%; padding: 9px 10px; border: 1px solid #e2e8f0;
+            border-radius: 8px; font-size: 13px; font-family: inherit;
+        }
+        .field input:focus, .field select:focus { outline: none; border-color: var(--rojo); }
+        .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+        /* ===== DASHBOARD ===== */
+        .dash { padding: 24px; max-width: 1400px; margin: 0 auto; }
+        .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .kpi {
+            background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border-left: 4px solid var(--rojo);
+        }
+        .kpi-label { font-size: 12px; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; }
+        .kpi-value { font-size: 26px; font-weight: 800; margin-top: 6px; }
+        .kpi.green { border-left-color: var(--cierre); }
+        .kpi.blue { border-left-color: var(--contacto); }
+        .kpi.orange { border-left-color: var(--propuesta); }
+
+        .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .chart-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .chart-card h3 { font-size: 15px; margin-bottom: 16px; }
+        .chart-card.full { grid-column: 1 / -1; }
+        .chart-box { position: relative; height: 300px; }
+
+        /* Indicadores con metas */
+        .indicadores-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .ind-card { background: white; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .ind-nombre { font-size: 13px; font-weight: 700; color: #2d3748; margin-bottom: 12px; }
+        .ind-vals { display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-bottom: 8px; }
+        .ind-resultado { font-size: 22px; font-weight: 800; color: #1a202c; }
+        .ind-meta { text-align: right; }
+        .ind-bar-bg { height: 8px; background: #edf2f7; border-radius: 4px; overflow: hidden; }
+        .ind-bar { height: 100%; border-radius: 4px; transition: width 0.6s; }
+        .ind-pct { font-size: 12px; font-weight: 700; margin-top: 6px; text-align: right; }
+
+        .fc-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        .fc-table th, .fc-table td { text-align: left; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #edf2f7; }
+        .fc-table th { color: #a0aec0; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+        .fc-table td.num { text-align: right; font-weight: 600; }
+        .fc-table tr.total td { font-weight: 800; border-top: 2px solid #e2e8f0; background: #f8fafc; }
+
+        @media (max-width: 900px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .info-grid { grid-template-columns: 1fr; }
+            .indicadores-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-wrap">
+            <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="22" width="22" height="56" fill="#e2231a" rx="2"/>
+                <rect x="36" y="22" width="22" height="56" fill="#e2231a" rx="2"/>
+                <polygon points="64,22 92,22 84,78 72,78" fill="#e2231a"/>
+            </svg>
+            <div>
+                <div class="logo">TRONEX</div>
+                <div class="logo-sub">CRM &middot; Pipeline de Ventas</div>
+            </div>
+        </div>
+        <div class="nav">
+            <button id="nav-kanban" class="active" onclick="showView('kanban')">📋 Pipeline</button>
+            <button id="nav-dash" onclick="showView('dash')">📊 Rendimiento</button>
+            <button id="nav-forecast" onclick="showView('forecast')">🎯 Forecast & Metas</button>
+        </div>
+        <div class="stats-top">
+            <div class="mes-filter">
+                <label for="filtro-mes">📆 Mes</label>
+                <select id="filtro-mes" onchange="cambiarMes(this.value)">
+                    <option value="todos">Todos los meses</option>
+                </select>
+            </div>
+            <div class="stat-box"><span class="stat-number" id="top-leads">0</span><span class="stat-label">Leads</span></div>
+            <div class="stat-box"><span class="stat-number" id="top-value">$0</span><span class="stat-label">Pipeline</span></div>
+            <button class="btn btn-import" onclick="openImportModal()">⬆ Importar Excel</button>
+            <button class="btn btn-new" onclick="openNewModal()">＋ Nuevo Negocio</button>
+            <div class="user-box">
+                <span id="user-name" title="Usuario conectado">👤</span>
+                <button class="btn-logout" onclick="cerrarSesion()" title="Cerrar sesión">Salir</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- VISTA KANBAN -->
+    <div id="view-kanban" class="view active">
+        <div class="board-wrap"><div class="board" id="board">Cargando...</div></div>
+    </div>
+
+    <!-- VISTA DASHBOARD -->
+    <div id="view-dash" class="view">
+        <div class="dash">
+            <div class="kpi-row">
+                <div class="kpi blue"><div class="kpi-label">Total Oportunidades</div><div class="kpi-value" id="kpi-total">0</div></div>
+                <div class="kpi orange"><div class="kpi-label">Valor Pipeline</div><div class="kpi-value" id="kpi-pipeline">$0</div></div>
+                <div class="kpi green"><div class="kpi-label">Forecast Ponderado</div><div class="kpi-value" id="kpi-forecast">$0</div></div>
+                <div class="kpi"><div class="kpi-label">Tasa de Cierre</div><div class="kpi-value" id="kpi-winrate">0%</div></div>
+            </div>
+            <div class="charts-grid">
+                <div class="chart-card"><h3>Oportunidades por Etapa</h3><div class="chart-box"><canvas id="chartFunnel"></canvas></div></div>
+                <div class="chart-card"><h3>Valor por Etapa</h3><div class="chart-box"><canvas id="chartValue"></canvas></div></div>
+                <div class="chart-card full"><h3>Forecast: Pipeline vs. Ponderado por Probabilidad</h3><div class="chart-box"><canvas id="chartForecast"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VISTA FORECAST & METAS -->
+    <div id="view-forecast" class="view">
+        <div class="dash">
+            <h2 style="font-size:18px;margin-bottom:16px;">🎯 Indicadores de Gestión vs. Metas</h2>
+            <div class="indicadores-grid" id="indicadores-grid"></div>
+
+            <h2 style="font-size:18px;margin:28px 0 16px;">📅 Forecast Mensual (por fecha de cierre esperada)</h2>
+            <div class="chart-card full" style="margin-bottom:20px;">
+                <div class="chart-box"><canvas id="chartMensual"></canvas></div>
+            </div>
+            <div class="chart-card full">
+                <h3>Detalle por mes</h3>
+                <table class="fc-table" id="fc-table"></table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL IMPORTAR EXCEL -->
+    <div class="modal-bg" id="modal-import">
+        <div class="modal">
+            <div class="modal-head">
+                <div>
+                    <div class="modal-title">Importar Excel</div>
+                    <div style="font-size:13px;color:#718096;margin-top:3px;">Carga tus negocios desde un archivo Excel (.xlsx)</div>
+                </div>
+                <button class="modal-close" onclick="closeImportModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <label class="dropzone" id="drop-import">
+                    <input type="file" id="import-file" accept=".xlsx,.xls" onchange="mostrarArchivoImport()">
+                    <div style="font-size:32px;margin-bottom:8px;">📄</div>
+                    <div id="import-filename"><strong>Haz clic para elegir</strong> un archivo Excel</div>
+                    <div style="font-size:11px;margin-top:6px;">Usa la plantilla TRONEX (hoja "PIPELINE")</div>
+                </label>
+
+                <div class="radio-row">
+                    <label><input type="radio" name="modo-import" value="agregar" checked> Agregar a lo existente</label>
+                    <label><input type="radio" name="modo-import" value="reemplazar"> Reemplazar todo</label>
+                </div>
+
+                <div id="import-result"></div>
+
+                <div class="form-actions">
+                    <button class="btn btn-sec" onclick="closeImportModal()">Cancelar</button>
+                    <button class="btn" style="background:var(--contacto);" id="btn-do-import" onclick="doImport()">Importar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NUEVO NEGOCIO -->
+    <div class="modal-bg" id="modal-new">
+        <div class="modal">
+            <div class="modal-head">
+                <div>
+                    <div class="modal-title">Nuevo Negocio</div>
+                    <div style="font-size:13px;color:#718096;margin-top:3px;">Registra una nueva oportunidad en el pipeline</div>
+                </div>
+                <button class="modal-close" onclick="closeNewModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="field full">
+                        <label>Empresa *</label>
+                        <input type="text" id="f-empresa" placeholder="Nombre de la empresa">
+                    </div>
+                    <div class="field">
+                        <label>Contacto</label>
+                        <input type="text" id="f-nombre" placeholder="Nombre del contacto">
+                    </div>
+                    <div class="field">
+                        <label>Nombre del proyecto</label>
+                        <input type="text" id="f-proyecto" placeholder="Ej: HOMECENTER Calle 30">
+                    </div>
+                    <div class="field">
+                        <label>Teléfono</label>
+                        <input type="text" id="f-telefono" placeholder="300 000 0000">
+                    </div>
+                    <div class="field">
+                        <label>Ciudad</label>
+                        <input type="text" id="f-ciudad" placeholder="Ciudad">
+                    </div>
+                    <div class="field">
+                        <label>Email</label>
+                        <input type="email" id="f-email" placeholder="correo@empresa.com">
+                    </div>
+                    <div class="field">
+                        <label>Potencia (kWp)</label>
+                        <input type="number" step="0.01" id="f-kw" placeholder="Ej: 50">
+                    </div>
+                    <div class="field">
+                        <label>N° Oferta</label>
+                        <input type="text" id="f-oferta" placeholder="Ej: C-1-5000">
+                    </div>
+                    <div class="field">
+                        <label>Valor (COP)</label>
+                        <input type="number" id="f-valor" placeholder="Opcional">
+                    </div>
+                    <div class="field">
+                        <label>Etapa inicial</label>
+                        <select id="f-etapa"></select>
+                    </div>
+                    <div class="field">
+                        <label>Fecha de ingreso</label>
+                        <input type="date" id="f-fecha">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-sec" onclick="closeNewModal()">Cancelar</button>
+                    <button class="btn" style="background:var(--cierre);" onclick="saveNewLead()">Crear Negocio</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETALLE -->
+    <div class="modal-bg" id="modal">
+        <div class="modal">
+            <div class="modal-head">
+                <div>
+                    <div class="modal-title" id="m-title">Empresa</div>
+                    <div style="font-size:13px;color:#718096;margin-top:3px;" id="m-sub">Contacto</div>
+                </div>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-section">
+                    <h3>Información</h3>
+                    <div class="info-grid" id="m-info"></div>
+                </div>
+                <div class="modal-section">
+                    <h3>Etapa</h3>
+                    <select id="m-stage" class="card-select" style="margin-top:0;" onchange="changeStageFromModal()"></select>
+                </div>
+                <div class="modal-section">
+                    <h3>Fechas del proceso</h3>
+                    <div class="timeline" id="m-dates"></div>
+                    <button class="btn" style="margin-top:12px;" onclick="saveDates()">Guardar fechas</button>
+                </div>
+                <div class="modal-section">
+                    <h3>Comentarios</h3>
+                    <div class="comments-list" id="m-comments"></div>
+                    <div class="comment-form">
+                        <textarea id="m-comment-input" placeholder="Escribe un comentario o seguimiento..."></textarea>
+                        <button class="btn" onclick="addComment()">Agregar</button>
+                    </div>
+                </div>
+                <div class="modal-section">
+                    <h3>Adjuntos (propuesta, cotización...)</h3>
+                    <div id="m-files"></div>
+                    <label class="dropzone" style="padding:18px;margin-top:8px;">
+                        <input type="file" id="m-file-input" accept=".pdf,.xlsx,.xls,.doc,.docx,.jpg,.png" onchange="uploadFile()">
+                        <div style="font-size:24px;">📎</div>
+                        <div style="font-size:13px;">Subir PDF o Excel de este cliente</div>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+const STAGES = [
+    { key: 'PROSPECCION',      label: 'Prospección',      color: '#8b5cf6' },
+    { key: 'CONTACTO INICIAL', label: 'Contacto Inicial', color: '#3b82f6' },
+    { key: 'PROPUESTA',        label: 'Propuesta',        color: '#f59e0b' },
+    { key: 'NEGOCIACION',      label: 'Negociación',      color: '#ec4899' },
+    { key: 'CIERRE',           label: 'Cierre',           color: '#16a34a' },
+];
+const DATE_FIELDS = [
+    { key: 'fecha_prospeccion',  label: 'Prospección' },
+    { key: 'fecha_contacto',     label: 'Contacto' },
+    { key: 'fecha_propuesta',    label: 'Propuesta' },
+    { key: 'fecha_negociacion',  label: 'Negociación' },
+    { key: 'fecha_cierre',       label: 'Cierre' },
+    { key: 'ultimo_seguimiento', label: 'Último seguimiento' },
+];
+
+let LEADS = [];
+let currentLead = null;
+let charts = {};
+
+const money = v => (!v || isNaN(v)) ? '$0' : '$' + Number(v).toLocaleString('es-CO');
+const stageColor = k => (STAGES.find(s => s.key === k) || {}).color || '#999';
+const fmtDate = d => d ? d : '—';
+
+let lastIndic = null, lastMensual = null;
+let filtroMes = 'todos';
+
+function cambiarMes(v) {
+    filtroMes = v;
+    load();
+}
+
+async function cargarMeses() {
+    const meses = await (await fetch('/api/meses')).json();
+    const sel = document.getElementById('filtro-mes');
+    sel.innerHTML = '<option value="todos">Todos los meses</option>' +
+        meses.map(m => `<option value="${m.value}">${m.label}</option>`).join('');
+    sel.value = filtroMes;
+}
+
+async function load() {
+    const q = filtroMes && filtroMes !== 'todos' ? '?mes=' + encodeURIComponent(filtroMes) : '';
+    const [lRes, sRes, fRes, iRes, mRes] = await Promise.all([
+        fetch('/api/leads' + q), fetch('/api/stats' + q), fetch('/api/forecast' + q),
+        fetch('/api/indicadores' + q), fetch('/api/forecast-mensual')
+    ]);
+    // Sesión expirada -> volver al login
+    if (lRes.status === 401) { window.location.href = '/login'; return; }
+    LEADS = await lRes.json();
+    const stats = await sRes.json();
+    const forecast = await fRes.json();
+    lastIndic = await iRes.json();
+    lastMensual = await mRes.json();
+    lastStats = stats; lastForecast = forecast;
+    renderBoard(stats);
+    renderTop(stats, forecast);
+    renderIndicadores(lastIndic);   // tarjetas de texto, seguras aunque esté oculto
+    renderForecastTable(lastMensual);
+    // Solo dibuja gráficas si su vista está visible
+    if (document.getElementById('view-dash').classList.contains('active')) {
+        renderDashboard(stats, forecast);
+    } else {
+        updateKpis(stats, forecast);
+    }
+    if (document.getElementById('view-forecast').classList.contains('active')) {
+        renderForecastMensual(lastMensual);
+    }
+}
+
+function renderTop(stats, forecast) {
+    document.getElementById('top-leads').textContent = LEADS.length;
+    document.getElementById('top-value').textContent = money(forecast.totalPipeline);
+}
+
+// ===== KANBAN =====
+function renderBoard(stats) {
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+    STAGES.forEach(stage => {
+        const items = LEADS.filter(l => l.etapa === stage.key);
+        const st = stats.stages[stage.key] || { count: 0, totalValue: 0 };
+        const col = document.createElement('div');
+        col.className = 'stage';
+        col.style.setProperty('--stage-color', stage.color);
+
+        let cards = items.length === 0
+            ? '<div style="padding:20px;text-align:center;color:#a0aec0;font-size:13px;">Sin oportunidades</div>'
+            : items.map(l => cardHtml(l)).join('');
+
+        col.innerHTML = `
+            <div class="stage-header">
+                <div class="stage-title-row">
+                    <span class="stage-title">${stage.label}</span>
+                    <span class="stage-count">${items.length}</span>
+                </div>
+                <span class="stage-value">${money(st.totalValue)}</span>
+            </div>
+            <div class="leads">${cards}</div>`;
+        board.appendChild(col);
+    });
+}
+
+function cardHtml(l) {
+    const company = l.empresa || l.nombre || 'Sin empresa';
+    const nComments = (l.comentarios || []).length;
+    const lastDate = l.ultimo_seguimiento || l.fecha_cierre || l.fecha_negociacion || l.fecha_propuesta || l.fecha_contacto || l.fecha_prospeccion;
+    const options = STAGES.map(s =>
+        `<option value="${s.key}" ${s.key === l.etapa ? 'selected' : ''}>${s.label}</option>`).join('');
+
+    const nFiles = (l.adjuntos || []).length;
+    return `
+        <div class="lead-card" onclick="openModal(${l.id})">
+            <div class="lead-company">${company}</div>
+            ${l.proyecto ? `<div class="lead-row">🏗️ ${l.proyecto}</div>` : ''}
+            ${l.nombre ? `<div class="lead-row">👤 ${l.nombre}</div>` : ''}
+            ${l.ciudad ? `<div class="lead-row">📍 ${l.ciudad}</div>` : ''}
+            <div class="lead-badges">
+                ${l.kw ? `<span class="badge kw">⚡ ${l.kw} kWp</span>` : ''}
+                ${lastDate ? `<span class="badge date">📅 ${lastDate}</span>` : ''}
+                ${nComments ? `<span class="badge comment">💬 ${nComments}</span>` : ''}
+                ${nFiles ? `<span class="badge file">📎 ${nFiles}</span>` : ''}
+            </div>
+            ${l.valor ? `<div class="lead-value">💰 ${money(l.valor)}</div>` : ''}
+            <select class="card-select" onclick="event.stopPropagation()" onchange="quickStage(${l.id}, this.value)">
+                ${options}
+            </select>
+        </div>`;
+}
+
+async function quickStage(id, etapa) {
+    await fetch(`/api/leads/${id}/stage`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ etapa })
+    });
+    await load();
+}
+
+// ===== MODAL =====
+function openModal(id) {
+    currentLead = LEADS.find(l => l.id === id);
+    if (!currentLead) return;
+    const l = currentLead;
+
+    document.getElementById('m-title').textContent = l.empresa || l.nombre || 'Sin empresa';
+    document.getElementById('m-sub').textContent = l.nombre || '';
+
+    const val = v => (v === null || v === undefined) ? '' : v;
+    document.getElementById('m-info').innerHTML = `
+        <div class="info-item full"><label>Empresa</label><input class="info-input" data-field="empresa" value="${val(l.empresa)}"></div>
+        <div class="info-item"><label>Contacto</label><input class="info-input" data-field="nombre" value="${val(l.nombre)}"></div>
+        <div class="info-item"><label>Nombre del proyecto</label><input class="info-input" data-field="proyecto" value="${val(l.proyecto)}"></div>
+        <div class="info-item"><label>Teléfono</label><input class="info-input" data-field="telefono" value="${val(l.telefono)}"></div>
+        <div class="info-item"><label>Ciudad</label><input class="info-input" data-field="ciudad" value="${val(l.ciudad)}"></div>
+        <div class="info-item"><label>Email</label><input class="info-input" data-field="email" value="${val(l.email)}"></div>
+        <div class="info-item"><label>Potencia (kWp)</label><input class="info-input" type="number" step="0.01" data-field="kw" value="${val(l.kw)}"></div>
+        <div class="info-item"><label>N° Oferta</label><input class="info-input" data-field="num_oferta" value="${val(l.num_oferta)}"></div>
+        <div class="info-item"><label>Valor (COP)</label><input class="info-input" type="number" data-field="valor" value="${val(l.valor)}"></div>
+        <div class="info-item"><label>Estado cierre</label>
+            <select class="info-input" data-field="estado_cierre">
+                <option value="" ${!l.estado_cierre ? 'selected' : ''}>— Sin definir —</option>
+                <option value="EFECTIVA" ${String(l.estado_cierre||'').toUpperCase().startsWith('EFECTIV') ? 'selected' : ''}>EFECTIVA</option>
+                <option value="DECLINADA" ${String(l.estado_cierre||'').toUpperCase().startsWith('DECLINAD') ? 'selected' : ''}>DECLINADA</option>
+            </select>
+        </div>
+        <div class="info-item full" style="text-align:right;margin-top:4px;">
+            <button class="btn" onclick="saveInfo()">Guardar datos</button>
+        </div>`;
+
+    document.getElementById('m-stage').innerHTML = STAGES.map(s =>
+        `<option value="${s.key}" ${s.key === l.etapa ? 'selected' : ''}>${s.label}</option>`).join('');
+
+    document.getElementById('m-dates').innerHTML = DATE_FIELDS.map(f => `
+        <div class="tl-row">
+            <span class="tl-label">${f.label}</span>
+            <input type="date" class="tl-input" data-field="${f.key}" value="${l[f.key] || ''}">
+        </div>`).join('');
+
+    renderComments();
+    renderFiles();
+    document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function renderComments() {
+    const list = document.getElementById('m-comments');
+    const cs = currentLead.comentarios || [];
+    list.innerHTML = cs.length === 0
+        ? '<div class="comment-empty">Sin comentarios aún.</div>'
+        : cs.map(c => `
+            <div class="comment">
+                <div class="comment-meta">${c.autor} &middot; ${new Date(c.fecha).toLocaleString('es-CO')}</div>
+                <div class="comment-text">${c.texto}</div>
+            </div>`).join('');
+}
+
+async function addComment() {
+    const input = document.getElementById('m-comment-input');
+    if (!input.value.trim()) return;
+    const res = await fetch(`/api/leads/${currentLead.id}/comments`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto: input.value })
+    });
+    currentLead = await res.json();
+    input.value = '';
+    renderComments();
+    LEADS = LEADS.map(l => l.id === currentLead.id ? currentLead : l);
+    renderBoardFromCache();
+}
+
+// ===== ADJUNTOS =====
+function iconoArchivo(tipo, nombre) {
+    const n = (nombre || '').toLowerCase();
+    if ((tipo||'').includes('pdf') || n.endsWith('.pdf')) return '📕';
+    if (n.match(/\.(xlsx|xls)$/)) return '📗';
+    if (n.match(/\.(doc|docx)$/)) return '📘';
+    if (n.match(/\.(jpg|jpeg|png|gif)$/)) return '🖼️';
+    return '📄';
+}
+function fmtTamano(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes/1024).toFixed(0) + ' KB';
+    return (bytes/1048576).toFixed(1) + ' MB';
+}
+function renderFiles() {
+    const cont = document.getElementById('m-files');
+    const files = currentLead.adjuntos || [];
+    cont.innerHTML = files.length === 0
+        ? '<div class="comment-empty">Sin archivos adjuntos.</div>'
+        : files.map(f => `
+            <div class="file-chip">
+                <a href="/uploads/${encodeURIComponent(f.archivo)}" target="_blank">
+                    ${iconoArchivo(f.tipo, f.nombre)} ${f.nombre}
+                    <span style="color:#a0aec0;font-weight:400;font-size:11px;">${fmtTamano(f.tamano)}</span>
+                </a>
+                <button class="file-del" title="Eliminar" onclick="deleteFile(${f.id})">&times;</button>
+            </div>`).join('');
+}
+
+async function uploadFile() {
+    const input = document.getElementById('m-file-input');
+    if (!input.files.length) return;
+    const fd = new FormData();
+    fd.append('file', input.files[0]);
+    const res = await fetch(`/api/leads/${currentLead.id}/files`, { method: 'POST', body: fd });
+    if (!res.ok) { alert('No se pudo subir el archivo'); return; }
+    const adj = await res.json();
+    currentLead.adjuntos = currentLead.adjuntos || [];
+    currentLead.adjuntos.push(adj);
+    input.value = '';
+    renderFiles();
+    LEADS = LEADS.map(l => l.id === currentLead.id ? currentLead : l);
+    renderBoardFromCache();
+}
+
+async function deleteFile(fileId) {
+    if (!confirm('¿Eliminar este archivo?')) return;
+    const res = await fetch(`/api/leads/${currentLead.id}/files/${fileId}`, { method: 'DELETE' });
+    if (!res.ok) { alert('No se pudo eliminar'); return; }
+    currentLead.adjuntos = (currentLead.adjuntos || []).filter(a => a.id !== fileId);
+    renderFiles();
+    LEADS = LEADS.map(l => l.id === currentLead.id ? currentLead : l);
+    renderBoardFromCache();
+}
+
+// ===== IMPORTAR EXCEL =====
+function openImportModal() {
+    document.getElementById('import-file').value = '';
+    document.getElementById('import-filename').innerHTML = '<strong>Haz clic para elegir</strong> un archivo Excel';
+    document.getElementById('import-result').innerHTML = '';
+    document.getElementById('modal-import').classList.add('open');
+}
+function closeImportModal() { document.getElementById('modal-import').classList.remove('open'); }
+function mostrarArchivoImport() {
+    const f = document.getElementById('import-file').files[0];
+    if (f) document.getElementById('import-filename').innerHTML = '📄 <strong>' + f.name + '</strong>';
+}
+async function doImport() {
+    const input = document.getElementById('import-file');
+    if (!input.files.length) { alert('Elige un archivo Excel primero.'); return; }
+    const modo = document.querySelector('input[name="modo-import"]:checked').value;
+    const btn = document.getElementById('btn-do-import');
+    btn.disabled = true; btn.textContent = 'Importando...';
+
+    const fd = new FormData();
+    fd.append('file', input.files[0]);
+    const resultDiv = document.getElementById('import-result');
+    try {
+        const res = await fetch('/api/import?modo=' + modo, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+            resultDiv.className = 'import-result err';
+            resultDiv.textContent = '✗ ' + (data.error || 'Error al importar');
+        } else {
+            resultDiv.className = 'import-result ok';
+            resultDiv.textContent = `✓ ${data.importados} negocios importados (hoja "${data.hoja}"). Total: ${data.total}.`;
+            await cargarMeses();
+            await load();
+            setTimeout(closeImportModal, 1500);
+        }
+    } catch (e) {
+        resultDiv.className = 'import-result err';
+        resultDiv.textContent = '✗ ' + e.message;
+    } finally {
+        btn.disabled = false; btn.textContent = 'Importar';
+    }
+}
+
+async function changeStageFromModal() {
+    const etapa = document.getElementById('m-stage').value;
+    const res = await fetch(`/api/leads/${currentLead.id}/stage`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ etapa })
+    });
+    currentLead = await res.json();
+    await load();
+}
+
+async function saveDates() {
+    const inputs = document.querySelectorAll('#m-dates input');
+    const body = {};
+    inputs.forEach(i => body[i.dataset.field] = i.value || null);
+    const res = await fetch(`/api/leads/${currentLead.id}/dates`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    currentLead = await res.json();
+    await load();
+    alert('Fechas guardadas ✓');
+}
+
+async function saveInfo() {
+    const inputs = document.querySelectorAll('#m-info .info-input');
+    const body = {};
+    inputs.forEach(i => body[i.dataset.field] = i.value);
+    const res = await fetch(`/api/leads/${currentLead.id}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    currentLead = await res.json();
+    // Actualizar título/subtítulo del modal por si cambió empresa/contacto
+    document.getElementById('m-title').textContent = currentLead.empresa || currentLead.nombre || 'Sin empresa';
+    document.getElementById('m-sub').textContent = currentLead.nombre || '';
+    await load();
+    alert('Datos guardados ✓');
+}
+
+async function renderBoardFromCache() {
+    const stats = await (await fetch('/api/stats')).json();
+    renderBoard(stats);
+}
+
+// ===== VISTAS =====
+let lastStats = null, lastForecast = null;
+function showView(v) {
+    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+    document.getElementById('view-' + v).classList.add('active');
+    document.getElementById('nav-kanban').classList.toggle('active', v === 'kanban');
+    document.getElementById('nav-dash').classList.toggle('active', v === 'dash');
+    document.getElementById('nav-forecast').classList.toggle('active', v === 'forecast');
+    // Redibujar gráficas al mostrar la vista (canvas tenía 0px estando oculto)
+    if (v === 'dash' && lastStats && lastForecast) {
+        requestAnimationFrame(() => renderDashboard(lastStats, lastForecast));
+    }
+    if (v === 'forecast' && lastMensual) {
+        requestAnimationFrame(() => renderForecastMensual(lastMensual));
+    }
+}
+
+// ===== NUEVO NEGOCIO =====
+function openNewModal() {
+    document.getElementById('f-etapa').innerHTML = STAGES.map(s =>
+        `<option value="${s.key}">${s.label}</option>`).join('');
+    ['f-empresa','f-nombre','f-proyecto','f-telefono','f-ciudad','f-email','f-kw','f-oferta','f-valor'].forEach(id =>
+        document.getElementById(id).value = '');
+    document.getElementById('f-fecha').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('f-etapa').value = 'PROSPECCION';
+    document.getElementById('modal-new').classList.add('open');
+    document.getElementById('f-empresa').focus();
+}
+function closeNewModal() { document.getElementById('modal-new').classList.remove('open'); }
+
+async function saveNewLead() {
+    const empresa = document.getElementById('f-empresa').value.trim();
+    const nombre = document.getElementById('f-nombre').value.trim();
+    if (!empresa && !nombre) {
+        alert('Ingresa al menos la empresa o el contacto.');
+        return;
+    }
+    const body = {
+        empresa, nombre,
+        proyecto: document.getElementById('f-proyecto').value.trim(),
+        telefono: document.getElementById('f-telefono').value.trim(),
+        ciudad: document.getElementById('f-ciudad').value.trim(),
+        email: document.getElementById('f-email').value.trim(),
+        kw: document.getElementById('f-kw').value,
+        num_oferta: document.getElementById('f-oferta').value.trim(),
+        valor: document.getElementById('f-valor').value,
+        etapa: document.getElementById('f-etapa').value,
+        fecha: document.getElementById('f-fecha').value,
+    };
+    const res = await fetch('/api/leads', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+        const err = await res.json();
+        alert('Error: ' + (err.error || 'no se pudo crear'));
+        return;
+    }
+    closeNewModal();
+    await load();
+    showView('kanban');
+}
+
+// ===== FORECAST & METAS =====
+function fmtIndicador(v, formato) {
+    if (formato === 'money') return money(Math.round(v));
+    if (formato === 'pct') return (v * 100).toFixed(1) + '%';
+    return Math.round(v);
+}
+
+function renderIndicadores(data) {
+    if (!data) return;
+    const grid = document.getElementById('indicadores-grid');
+    grid.innerHTML = data.indicadores.map(ind => {
+        const pct = Math.round(ind.cumplimiento * 100);
+        const barPct = Math.min(pct, 100);
+        // Verde si cumple, naranja si va en camino, rojo si bajo
+        const color = pct >= 100 ? '#16a34a' : (pct >= 60 ? '#f59e0b' : '#e2231a');
+        return `
+            <div class="ind-card">
+                <div class="ind-nombre">${ind.nombre}</div>
+                <div class="ind-vals">
+                    <div><div class="ind-resultado">${fmtIndicador(ind.resultado, ind.formato)}</div>Resultado</div>
+                    <div class="ind-meta">Meta<br><strong>${fmtIndicador(ind.meta, ind.formato)}</strong></div>
+                </div>
+                <div class="ind-bar-bg"><div class="ind-bar" style="width:${barPct}%;background:${color};"></div></div>
+                <div class="ind-pct" style="color:${color};">${pct}% de la meta</div>
+            </div>`;
+    }).join('');
+}
+
+function renderForecastTable(data) {
+    if (!data) return;
+    const table = document.getElementById('fc-table');
+    let rows = data.meses.map(m =>
+        `<tr><td>${m.label}</td><td class="num">${m.count}</td><td class="num">${money(m.valor)}</td></tr>`).join('');
+    if (data.sinFecha && data.sinFecha.count > 0) {
+        rows += `<tr><td>Por programar (sin fecha de cierre)</td><td class="num">${data.sinFecha.count}</td><td class="num">${money(data.sinFecha.valor)}</td></tr>`;
+    }
+    const totalCount = data.meses.reduce((s, m) => s + m.count, 0) + (data.sinFecha?.count || 0);
+    const totalValor = data.meses.reduce((s, m) => s + m.valor, 0) + (data.sinFecha?.valor || 0);
+    table.innerHTML = `
+        <tr><th>Mes de cierre</th><th style="text-align:right;">Negocios</th><th style="text-align:right;">Valor esperado</th></tr>
+        ${rows}
+        <tr class="total"><td>TOTAL</td><td class="num">${totalCount}</td><td class="num">${money(totalValor)}</td></tr>`;
+}
+
+function renderForecastMensual(data) {
+    if (!data) return;
+    const labels = data.meses.map(m => m.label);
+    const valores = data.meses.map(m => m.valor);
+    drawChart('chartMensual', 'bar', {
+        labels,
+        datasets: [{ label: 'Valor esperado a cerrar', data: valores, backgroundColor: '#16a34a', borderRadius: 6 }]
+    }, {
+        plugins: { legend: { display: false } },
+        scales: { y: { ticks: { callback: v => '$' + (v/1e6).toFixed(0) + 'M' } } }
+    });
+}
+
+// ===== DASHBOARD =====
+function updateKpis(stats, forecast) {
+    document.getElementById('kpi-total').textContent = LEADS.length;
+    document.getElementById('kpi-pipeline').textContent = money(forecast.totalPipeline);
+    document.getElementById('kpi-forecast').textContent = money(Math.round(forecast.totalPonderado));
+    const enCierre = LEADS.filter(l => l.etapa === 'CIERRE');
+    const efectivas = enCierre.filter(l => String(l.estado_cierre||'').toUpperCase().startsWith('EFECTIV')).length;
+    const winrate = enCierre.length ? Math.round(efectivas / enCierre.length * 100) : 0;
+    document.getElementById('kpi-winrate').textContent = winrate + '%';
+}
+
+function renderDashboard(stats, forecast) {
+    updateKpis(stats, forecast);
+    const labels = STAGES.map(s => s.label);
+    const colors = STAGES.map(s => s.color);
+    const counts = STAGES.map(s => stats.stages[s.key]?.count || 0);
+    const values = STAGES.map(s => stats.stages[s.key]?.totalValue || 0);
+    const ponderados = STAGES.map(s => Math.round(forecast.byStage[s.key]?.ponderado || 0));
+
+    drawChart('chartFunnel', 'bar', {
+        labels, datasets: [{ label: 'Oportunidades', data: counts, backgroundColor: colors, borderRadius: 6 }]
+    }, { plugins: { legend: { display: false } } });
+
+    drawChart('chartValue', 'doughnut', {
+        labels, datasets: [{ data: values, backgroundColor: colors }]
+    }, { plugins: { legend: { position: 'right' } } });
+
+    drawChart('chartForecast', 'bar', {
+        labels, datasets: [
+            { label: 'Valor Total', data: values, backgroundColor: '#cbd5e0', borderRadius: 4 },
+            { label: 'Forecast Ponderado', data: ponderados, backgroundColor: colors, borderRadius: 4 }
+        ]
+    }, {
+        scales: { y: { ticks: { callback: v => '$' + (v/1e6).toFixed(0) + 'M' } } }
+    });
+}
+
+function drawChart(id, type, data, opts) {
+    if (charts[id]) charts[id].destroy();
+    const base = { responsive: true, maintainAspectRatio: false };
+    charts[id] = new Chart(document.getElementById(id), { type, data, options: { ...base, ...opts } });
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeNewModal(); closeImportModal(); } });
+document.getElementById('modal').addEventListener('click', e => {
+    if (e.target.id === 'modal') closeModal();
+});
+document.getElementById('modal-new').addEventListener('click', e => {
+    if (e.target.id === 'modal-new') closeNewModal();
+});
+document.getElementById('modal-import').addEventListener('click', e => {
+    if (e.target.id === 'modal-import') closeImportModal();
+});
+
+// ===== Sesión =====
+async function cargarUsuario() {
+    try {
+        const res = await fetch('/api/me');
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        const data = await res.json();
+        document.getElementById('user-name').textContent = '👤 ' + data.usuario;
+    } catch (e) { /* sin conexión */ }
+}
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+cargarUsuario();
+cargarMeses();
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRONEX CRM - Ingreso</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #e2231a 0%, #8b0000 100%);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .card {
+            background: white; border-radius: 16px; padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 100%; max-width: 400px;
+        }
+        .logo-wrap { text-align: center; margin-bottom: 28px; }
+        .logo-svg { width: 64px; height: 64px; }
+        .logo { font-size: 34px; font-weight: 800; color: #e2231a; letter-spacing: 1px; margin-top: 8px; }
+        .logo-sub { font-size: 12px; color: #718096; margin-top: 2px; }
+        .field { margin-bottom: 16px; }
+        .field label { display: block; font-size: 13px; font-weight: 600; color: #4a5568; margin-bottom: 6px; }
+        .field input {
+            width: 100%; padding: 12px 14px; border: 1px solid #e2e8f0;
+            border-radius: 8px; font-size: 15px; font-family: inherit;
+        }
+        .field input:focus { outline: none; border-color: #e2231a; }
+        .btn {
+            width: 100%; background: #e2231a; color: white; border: none;
+            padding: 13px; border-radius: 8px; font-size: 15px; font-weight: 700;
+            cursor: pointer; margin-top: 8px;
+        }
+        .btn:hover { background: #c41f16; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .error {
+            background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;
+            padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; display: none;
+        }
+        .error.show { display: block; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="logo-wrap">
+            <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="22" width="22" height="56" fill="#e2231a" rx="2"/>
+                <rect x="36" y="22" width="22" height="56" fill="#e2231a" rx="2"/>
+                <polygon points="64,22 92,22 84,78 72,78" fill="#e2231a"/>
+            </svg>
+            <div class="logo">TRONEX</div>
+            <div class="logo-sub">CRM &middot; Pipeline de Ventas</div>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <form id="login-form">
+            <div class="field">
+                <label>Usuario</label>
+                <input type="text" id="usuario" autocomplete="username" autofocus required>
+            </div>
+            <div class="field">
+                <label>Contraseña</label>
+                <input type="password" id="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn" id="btn">Ingresar</button>
+        </form>
+    </div>
+
+    <script>
+        const form = document.getElementById('login-form');
+        const errorDiv = document.getElementById('error');
+        const btn = document.getElementById('btn');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorDiv.classList.remove('show');
+            btn.disabled = true; btn.textContent = 'Ingresando...';
+
+            const usuario = document.getElementById('usuario').value.trim();
+            const password = document.getElementById('password').value;
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ usuario, password })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    window.location.href = '/';
+                } else {
+                    errorDiv.textContent = data.error || 'Error al ingresar';
+                    errorDiv.classList.add('show');
+                }
+            } catch (err) {
+                errorDiv.textContent = 'Error de conexión';
+                errorDiv.classList.add('show');
+            } finally {
+                btn.disabled = false; btn.textContent = 'Ingresar';
+            }
+        });
+    </script>
+</body>
+</html>

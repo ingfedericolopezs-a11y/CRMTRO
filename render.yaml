@@ -1,0 +1,20 @@
+# Configuración automática para desplegar en Render (https://render.com)
+# Al conectar el repositorio, Render lee este archivo y crea el servicio.
+services:
+  - type: web
+    name: tronex-crm
+    runtime: node
+    plan: starter          # incluye disco persistente; para pruebas puedes usar "free" (sin disco)
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: DATA_DIR
+        value: /data       # carpeta del disco persistente (los datos no se borran)
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRM_USERS
+        sync: false        # define aquí tus usuarios: "federico:clave1,natalia:clave2"
+    disk:
+      name: tronex-data
+      mountPath: /data
+      sizeGB: 1
