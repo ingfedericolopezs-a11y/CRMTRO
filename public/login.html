@@ -81,11 +81,21 @@
             const password = document.getElementById('password').value;
 
             try {
-                const res = await fetch('/api/login', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ usuario, password })
-                });
-                const data = await res.json();
+                // Reintenta si el servidor gratis está "despertando" (404/502/503)
+                let res, data;
+                for (let intento = 0; intento < 10; intento++) {
+                    res = await fetch('/api/login', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ usuario, password })
+                    });
+                    if (res.status === 404 || res.status === 502 || res.status === 503) {
+                        btn.textContent = 'Despertando servidor...';
+                        await new Promise(r => setTimeout(r, 3000));
+                        continue;
+                    }
+                    break;
+                }
+                data = await res.json();
                 if (res.ok) {
                     window.location.href = '/';
                 } else {

@@ -479,6 +479,46 @@ const money = v => (!v || isNaN(v)) ? '$0' : '$' + Number(v).toLocaleString('es-
 const stageColor = k => (STAGES.find(s => s.key === k) || {}).color || '#999';
 const fmtDate = d => d ? d : '—';
 
+// ===== Peticiones con reintento (para el "despertar" del servidor gratis) =====
+function mostrarDespertando() {
+    let b = document.getElementById('despertando');
+    if (!b) {
+        b = document.createElement('div');
+        b.id = 'despertando';
+        b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2000;background:#f59e0b;color:#fff;'
+            + 'text-align:center;padding:10px;font-weight:600;font-size:14px;';
+        b.textContent = '⏳ Despertando el servidor, espera unos segundos...';
+        document.body.appendChild(b);
+    }
+}
+function ocultarDespertando() {
+    const b = document.getElementById('despertando');
+    if (b) b.remove();
+}
+async function apiFetch(url, opts, retries = 10) {
+    for (let intento = 0; intento <= retries; intento++) {
+        try {
+            const res = await fetch(url, opts);
+            // 404/502/503 = el servidor gratis aún despertando -> reintentar
+            if ((res.status === 404 || res.status === 502 || res.status === 503) && intento < retries) {
+                mostrarDespertando();
+                await new Promise(r => setTimeout(r, 3000));
+                continue;
+            }
+            ocultarDespertando();
+            return res;
+        } catch (e) {
+            if (intento < retries) {
+                mostrarDespertando();
+                await new Promise(r => setTimeout(r, 3000));
+                continue;
+            }
+            ocultarDespertando();
+            throw e;
+        }
+    }
+}
+
 let lastIndic = null, lastMensual = null;
 let filtroMes = 'todos';
 
@@ -488,7 +528,7 @@ function cambiarMes(v) {
 }
 
 async function cargarMeses() {
-    const meses = await (await fetch('/api/meses')).json();
+    const meses = await (await apiFetch('/api/meses')).json();
     const sel = document.getElementById('filtro-mes');
     sel.innerHTML = '<option value="todos">Todos los meses</option>' +
         meses.map(m => `<option value="${m.value}">${m.label}</option>`).join('');
@@ -498,8 +538,8 @@ async function cargarMeses() {
 async function load() {
     const q = filtroMes && filtroMes !== 'todos' ? '?mes=' + encodeURIComponent(filtroMes) : '';
     const [lRes, sRes, fRes, iRes, mRes] = await Promise.all([
-        fetch('/api/leads' + q), fetch('/api/stats' + q), fetch('/api/forecast' + q),
-        fetch('/api/indicadores' + q), fetch('/api/forecast-mensual')
+        apiFetch('/api/leads' + q), apiFetch('/api/stats' + q), apiFetch('/api/forecast' + q),
+        apiFetch('/api/indicadores' + q), apiFetch('/api/forecast-mensual')
     ]);
     // Sesión expirada -> volver al login
     if (lRes.status === 401) { window.location.href = '/login'; return; }
@@ -743,7 +783,7 @@ async function doImport() {
     fd.append('file', input.files[0]);
     const resultDiv = document.getElementById('import-result');
     try {
-        const res = await fetch('/api/import?modo=' + modo, { method: 'POST', body: fd });
+        const res = await apiFetch('/api/import?modo=' + modo, { method: 'POST', body: fd });
         const data = await res.json();
         if (!res.ok) {
             resultDiv.className = 'import-result err';
@@ -803,7 +843,7 @@ async function saveInfo() {
 }
 
 async function renderBoardFromCache() {
-    const stats = await (await fetch('/api/stats')).json();
+    const stats = await (await apiFetch('/api/stats')).json();
     renderBoard(stats);
 }
 
@@ -856,7 +896,7 @@ async function saveNewLead() {
         etapa: document.getElementById('f-etapa').value,
         fecha: document.getElementById('f-fecha').value,
     };
-    const res = await fetch('/api/leads', {
+    const res = await apiFetch('/api/leads', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
     });
@@ -984,14 +1024,14 @@ document.getElementById('modal-import').addEventListener('click', e => {
 // ===== Sesión =====
 async function cargarUsuario() {
     try {
-        const res = await fetch('/api/me');
+        const res = await apiFetch('/api/me');
         if (res.status === 401) { window.location.href = '/login'; return; }
         const data = await res.json();
         document.getElementById('user-name').textContent = '👤 ' + data.usuario;
     } catch (e) { /* sin conexión */ }
 }
 async function cerrarSesion() {
-    await fetch('/api/logout', { method: 'POST' });
+    await apiFetch('/api/logout', { method: 'POST' });
     window.location.href = '/login';
 }
 
